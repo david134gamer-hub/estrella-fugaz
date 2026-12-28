@@ -1,6 +1,6 @@
 # estrella-fugaz
 
-Juego arcade web **Estrella Fugaz**. Juega en https://david134gamer-hub.github.io/estrella-fugaz/
+Juego arcade web **Estrella Fugaz**.
 
 ## Cómo jugar
 
@@ -14,4 +14,6 @@ Puedes editar los archivos desde GitHub: abre `index.html`, `styles.css` o `game
 - `styles.css`: diseño y estilos.
 - `game.js`: reglas, controles, objetivos y recompensas.
 
-Los cambios publicados en la rama `main` se reflejan en el sitio de GitHub Pages después de que termine el despliegue.
+Para publicar el juego, activa GitHub Pages en **Settings → Pages → Build and deployment → Deploy from a branch**, selecciona la rama `main` y la carpeta `/(root)`, y pulsa **Save**. Cuando el despliegue termine, estará disponible en https://david134gamer-hub.github.io/estrella-fugaz/.
+
+Después de activarlo, los cambios publicados en `main` se reflejan en el sitio cuando termine el despliegue.
