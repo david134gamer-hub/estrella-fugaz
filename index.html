@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Estrella Fugaz</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">MISIÓN GALÁCTICA</p>
+          <h1>Estrella Fugaz</h1>
+        </div>
+        <div class="stats" aria-label="Puntuación">
+          <span>PUNTOS <strong id="score">0</strong></span>
+          <span>MEJOR <strong id="best">0</strong></span>
+          <span>CRÉDITOS <strong id="credits">0</strong></span>
+          <span>MONEDAS <strong id="coinCount">0</strong></span>
+        </div>
+      </header>
+
+      <section class="arena">
+        <canvas id="game" width="800" height="500" aria-label="Juego Estrella Fugaz"></canvas>
+        <div class="difficulty-badge" id="difficultyBadge">NIVEL 1</div>
+        <div class="power-status" id="powerStatus"></div>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <p class="eyebrow">LISTO PARA DESPEGAR</p>
+            <h2 id="overlayTitle">Atrapa las estrellas</h2>
+            <p id="overlayText">Esquiva los meteoritos y consigue la mayor puntuación posible.</p>
+            <button id="startButton" type="button">Jugar</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="missions" aria-label="Objetivos y recompensas">
+        <article class="mission">
+          <div class="mission-icon">★</div>
+          <div class="mission-main">
+            <div class="mission-heading">
+              <strong id="missionName0">Recolector novato</strong>
+              <span id="starsProgress">0 / 10 estrellas</span>
+            </div>
+            <div class="progress-track"><div id="starsBar" class="progress-bar"></div></div>
+          </div>
+          <div class="reward" id="starsReward">+50 ✦</div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-icon shield">◆</div>
+          <div class="mission-main">
+            <div class="mission-heading">
+              <strong id="missionName1">Nave intacta</strong>
+              <span id="noHitProgress">0 / 20 puntos</span>
+            </div>
+            <div class="progress-track"><div id="noHitBar" class="progress-bar"></div></div>
+          </div>
+          <div class="reward" id="noHitReward">+75 ✦</div>
+        </article>
+
+        <article class="mission">
+          <div class="mission-icon trophy">♛</div>
+          <div class="mission-main">
+            <div class="mission-heading">
+              <strong id="missionName2">Supera tu récord</strong>
+              <span id="recordProgress">0 / 250 puntos</span>
+            </div>
+            <div class="progress-track"><div id="recordBar" class="progress-bar"></div></div>
+          </div>
+          <div class="reward" id="recordReward">+100 ✦</div>
+        </article>
+      </section>
+
+      <section class="upgrades" aria-label="Mejoras permanentes">
+        <div class="upgrade-heading">
+          <div>
+            <p class="eyebrow">TALLER</p>
+            <strong>Mejoras permanentes</strong>
+          </div>
+          <span id="upgradeCredits">0 créditos</span>
+        </div>
+        <button class="upgrade" id="speedUpgrade" type="button">
+          <span class="upgrade-icon">»</span>
+          <span>
+            <strong>Velocidad <b id="speedLevel">Nv. 0</b></strong>
+            <small>+12% por nivel</small>
+          </span>
+          <b class="upgrade-cost" id="speedCost">80 ✦</b>
+        </button>
+        <button class="upgrade" id="absorptionUpgrade" type="button">
+          <span class="upgrade-icon absorption">◉</span>
+          <span>
+            <strong>Absorción <b id="absorptionLevel">Nv. 0</b></strong>
+            <small>10% de evitar daño por nivel</small>
+          </span>
+          <b class="upgrade-cost" id="absorptionCost">100 ✦</b>
+        </button>
+      </section>
+
+      <section class="customizer" aria-label="Personalizar nave">
+        <div>
+          <p class="eyebrow">PERSONALIZACIÓN</p>
+          <strong>Aspecto de la flecha</strong>
+        </div>
+        <div class="skins" id="skins">
+          <button class="skin selected" type="button" data-skin="mint"><i class="preview mint"></i> Mint <b>Gratis</b></button>
+          <button class="skin" type="button" data-skin="pink"><i class="preview pink"></i> Rosa <b>8</b></button>
+          <button class="skin" type="button" data-skin="gold"><i class="preview gold"></i> Dorado <b>15</b></button>
+          <button class="skin" type="button" data-skin="violet"><i class="preview violet"></i> Violeta <b>25</b></button>
+        </div>
+      </section>
+
+      <footer>
+        <p><kbd>WASD</kbd> o <kbd>FLECHAS</kbd> para mover</p>
+        <div class="lives" id="lives" aria-label="Vidas">❤ ❤ ❤</div>
+      </footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
