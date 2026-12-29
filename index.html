@@ -25,6 +25,11 @@
         <canvas id="game" width="800" height="500" aria-label="Juego Estrella Fugaz"></canvas>
         <div class="difficulty-badge" id="difficultyBadge">NIVEL 1</div>
         <div class="power-status" id="powerStatus"></div>
+        <button class="shop-trigger" id="shopTrigger" type="button">TIENDA <kbd>ESPACIO</kbd></button>
+        <div class="boss-hud" id="bossHud" aria-live="polite">
+          <div class="boss-heading"><strong id="bossName">JEFE</strong><span id="bossHealthText"></span></div>
+          <div class="boss-health-track"><div id="bossHealthBar"></div></div>
+        </div>
         <div id="overlay" class="overlay">
           <div class="overlay-card">
             <p class="eyebrow">LISTO PARA DESPEGAR</p>
@@ -34,6 +39,66 @@
           </div>
         </div>
       </section>
+
+      <div class="shop-overlay" id="shopOverlay" hidden>
+        <section class="shop-panel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+          <header class="shop-header">
+            <div>
+              <p class="eyebrow">HANGAR ESTELAR</p>
+              <h2 id="shopTitle">Tienda</h2>
+            </div>
+            <span class="shop-balance">● <strong id="shopCoins">0</strong> monedas</span>
+            <button class="shop-close" id="shopClose" type="button" aria-label="Cerrar tienda">×</button>
+          </header>
+          <section class="turret-shop" aria-label="Mejoras de torreta">
+            <div class="turret-heading">
+              <span class="turret-symbol">⌖</span>
+              <div><strong>Torreta automática</strong><small id="turretDescription">Compra una torreta para defenderte de meteoritos y jefes.</small></div>
+              <button class="shop-buy" id="turretBuy" type="button">Comprar · 12 ●</button>
+            </div>
+            <div class="turret-upgrades">
+              <button class="upgrade turret-upgrade" id="rocketUpgrade" type="button">
+                <span class="upgrade-icon">➤</span>
+                <span><strong>Cohetes <b id="rocketLevel">Nv. 0</b></strong><small>Más cohetes por salva</small></span>
+                <b class="upgrade-cost" id="rocketCost">8 ●</b>
+              </button>
+              <button class="upgrade turret-upgrade" id="fireRateUpgrade" type="button">
+                <span class="upgrade-icon absorption">»</span>
+                <span><strong>Rapidez <b id="fireRateLevel">Nv. 0</b></strong><small>Dispara más rápido</small></span>
+                <b class="upgrade-cost" id="fireRateCost">8 ●</b>
+              </button>
+            </div>
+          </section>
+
+          <div class="shop-divider"></div>
+          <section class="upgrades" aria-label="Taller y mejoras permanentes">
+            <div class="upgrade-heading">
+              <div><p class="eyebrow">TALLER</p><strong>Mejoras permanentes</strong></div>
+              <span id="upgradeCredits">0 créditos</span>
+            </div>
+            <button class="upgrade" id="speedUpgrade" type="button">
+              <span class="upgrade-icon">»</span>
+              <span><strong>Velocidad <b id="speedLevel">Nv. 0</b></strong><small>+12% por nivel</small></span>
+              <b class="upgrade-cost" id="speedCost">80 ✦</b>
+            </button>
+            <button class="upgrade" id="absorptionUpgrade" type="button">
+              <span class="upgrade-icon absorption">◉</span>
+              <span><strong>Absorción <b id="absorptionLevel">Nv. 0</b></strong><small>10% de evitar daño por nivel</small></span>
+              <b class="upgrade-cost" id="absorptionCost">100 ✦</b>
+            </button>
+          </section>
+
+          <section class="customizer" aria-label="Personalizar nave">
+            <div><p class="eyebrow">PERSONALIZACIÓN</p><strong>Aspecto de la flecha</strong></div>
+            <div class="skins" id="skins">
+              <button class="skin selected" type="button" data-skin="mint"><i class="preview mint"></i> Mint <b>Gratis</b></button>
+              <button class="skin" type="button" data-skin="pink"><i class="preview pink"></i> Rosa <b>8</b></button>
+              <button class="skin" type="button" data-skin="gold"><i class="preview gold"></i> Dorado <b>15</b></button>
+              <button class="skin" type="button" data-skin="violet"><i class="preview violet"></i> Violeta <b>25</b></button>
+            </div>
+          </section>
+        </section>
+      </div>
 
       <section class="missions" aria-label="Objetivos y recompensas">
         <article class="mission">
@@ -73,47 +138,8 @@
         </article>
       </section>
 
-      <section class="upgrades" aria-label="Mejoras permanentes">
-        <div class="upgrade-heading">
-          <div>
-            <p class="eyebrow">TALLER</p>
-            <strong>Mejoras permanentes</strong>
-          </div>
-          <span id="upgradeCredits">0 créditos</span>
-        </div>
-        <button class="upgrade" id="speedUpgrade" type="button">
-          <span class="upgrade-icon">»</span>
-          <span>
-            <strong>Velocidad <b id="speedLevel">Nv. 0</b></strong>
-            <small>+12% por nivel</small>
-          </span>
-          <b class="upgrade-cost" id="speedCost">80 ✦</b>
-        </button>
-        <button class="upgrade" id="absorptionUpgrade" type="button">
-          <span class="upgrade-icon absorption">◉</span>
-          <span>
-            <strong>Absorción <b id="absorptionLevel">Nv. 0</b></strong>
-            <small>10% de evitar daño por nivel</small>
-          </span>
-          <b class="upgrade-cost" id="absorptionCost">100 ✦</b>
-        </button>
-      </section>
-
-      <section class="customizer" aria-label="Personalizar nave">
-        <div>
-          <p class="eyebrow">PERSONALIZACIÓN</p>
-          <strong>Aspecto de la flecha</strong>
-        </div>
-        <div class="skins" id="skins">
-          <button class="skin selected" type="button" data-skin="mint"><i class="preview mint"></i> Mint <b>Gratis</b></button>
-          <button class="skin" type="button" data-skin="pink"><i class="preview pink"></i> Rosa <b>8</b></button>
-          <button class="skin" type="button" data-skin="gold"><i class="preview gold"></i> Dorado <b>15</b></button>
-          <button class="skin" type="button" data-skin="violet"><i class="preview violet"></i> Violeta <b>25</b></button>
-        </div>
-      </section>
-
       <footer>
-        <p><kbd>WASD</kbd> o <kbd>FLECHAS</kbd> para mover</p>
+        <p><kbd>WASD</kbd> / <kbd>FLECHAS</kbd> mover · <kbd>ESPACIO</kbd> tienda</p>
         <div class="lives" id="lives" aria-label="Vidas">❤ ❤ ❤</div>
       </footer>
     </main>

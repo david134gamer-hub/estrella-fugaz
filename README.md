@@ -4,7 +4,7 @@ Juego arcade web **Estrella Fugaz**.
 
 ## Cómo jugar
 
-Mueve la nave con las flechas o WASD, recoge estrellas y monedas, completa objetivos y evita los meteoritos. El progreso se guarda en el navegador de cada jugador.
+Mueve la nave con las flechas o WASD, recoge estrellas y monedas, completa objetivos y evita los meteoritos. Cada cinco niveles aparece un jefe. Pulsa **Espacio** para abrir la tienda: compra una torreta con monedas y mejora sus salvas de cohetes y su rapidez de disparo. La torreta ataca a los jefes y despeja meteoritos entre combates. El progreso se guarda en el navegador de cada jugador.
 
 ## Cómo modificar el juego
 

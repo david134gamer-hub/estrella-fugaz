@@ -29,6 +29,22 @@ const speedCost = document.getElementById("speedCost");
 const absorptionCost = document.getElementById("absorptionCost");
 const coinCount = document.getElementById("coinCount");
 const skinsContainer = document.getElementById("skins");
+const shopTrigger = document.getElementById("shopTrigger");
+const shopOverlay = document.getElementById("shopOverlay");
+const shopClose = document.getElementById("shopClose");
+const shopCoins = document.getElementById("shopCoins");
+const turretBuy = document.getElementById("turretBuy");
+const turretDescription = document.getElementById("turretDescription");
+const rocketUpgrade = document.getElementById("rocketUpgrade");
+const fireRateUpgrade = document.getElementById("fireRateUpgrade");
+const rocketLevelText = document.getElementById("rocketLevel");
+const fireRateLevelText = document.getElementById("fireRateLevel");
+const rocketCostText = document.getElementById("rocketCost");
+const fireRateCostText = document.getElementById("fireRateCost");
+const bossHud = document.getElementById("bossHud");
+const bossName = document.getElementById("bossName");
+const bossHealthText = document.getElementById("bossHealthText");
+const bossHealthBar = document.getElementById("bossHealthBar");
 
 const width = canvas.width;
 const height = canvas.height;
@@ -56,12 +72,24 @@ let unlockedSkins = JSON.parse(localStorage.getItem("estrella-fugaz-skins") || '
 let activeSkin = localStorage.getItem("estrella-fugaz-active-skin") || "mint";
 let meteorsDodged = 0;
 let missionState = [];
+let shopOpen = false;
+let turretData = JSON.parse(localStorage.getItem("estrella-fugaz-turret") || '{"owned":false,"rockets":0,"fireRate":0}');
+let boss = null;
+let bossMilestone = 0;
+let turretFireTimer = 0;
+turretData = {
+  owned: Boolean(turretData.owned),
+  rockets: Math.max(0, Number(turretData.rockets) || 0),
+  fireRate: Math.max(0, Number(turretData.fireRate) || 0),
+};
 
 const stars = [];
 const meteors = [];
 const particles = [];
 const powerups = [];
 const coins = [];
+const rockets = [];
+const bossShots = [];
 
 const player = {
   x: width / 2,
@@ -179,8 +207,69 @@ coinCount.textContent = coinsBalance;
 
 function refreshCoinsUI() {
   coinCount.textContent = coinsBalance;
+  shopCoins.textContent = coinsBalance;
   refreshSkinButtons();
+  refreshTurretUI();
 }
+
+function setShopOpen(open) {
+  shopOpen = open;
+  shopOverlay.hidden = !open;
+  keys.clear();
+  if (open) refreshCoinsUI();
+}
+
+function getTurretPrice(type) {
+  if (type === "buy") return 12;
+  if (type === "rockets") return 8 + turretData.rockets * 5;
+  return 8 + turretData.fireRate * 5;
+}
+
+function refreshTurretUI() {
+  if (!turretBuy) return;
+  const rocketPrice = getTurretPrice("rockets");
+  const fireRatePrice = getTurretPrice("fireRate");
+  turretBuy.textContent = turretData.owned ? "Torreta instalada" : `Comprar · ${getTurretPrice("buy")} ●`;
+  turretBuy.disabled = turretData.owned || coinsBalance < getTurretPrice("buy");
+  turretDescription.textContent = turretData.owned
+    ? "Dispara automáticamente a los jefes y destruye meteoritos."
+    : "Compra una torreta automática que ataca meteoritos y jefes.";
+  rocketLevelText.textContent = `Nv. ${turretData.rockets}`;
+  fireRateLevelText.textContent = `Nv. ${turretData.fireRate}`;
+  rocketCostText.textContent = turretData.rockets >= 4 ? "MAX" : `${rocketPrice} ●`;
+  fireRateCostText.textContent = turretData.fireRate >= 7 ? "MAX" : `${fireRatePrice} ●`;
+  rocketUpgrade.disabled = !turretData.owned || turretData.rockets >= 4 || coinsBalance < rocketPrice;
+  fireRateUpgrade.disabled = !turretData.owned || turretData.fireRate >= 7 || coinsBalance < fireRatePrice;
+}
+
+function saveTurret() {
+  localStorage.setItem("estrella-fugaz-turret", JSON.stringify(turretData));
+  refreshCoinsUI();
+}
+
+function purchaseTurretUpgrade(type) {
+  if (!turretData.owned || (type === "rockets" && turretData.rockets >= 4) || (type === "fireRate" && turretData.fireRate >= 7)) return;
+  const price = getTurretPrice(type);
+  if (coinsBalance < price) return;
+  coinsBalance -= price;
+  turretData[type]++;
+  saveTurret();
+}
+
+turretBuy.addEventListener("click", () => {
+  const price = getTurretPrice("buy");
+  if (turretData.owned || coinsBalance < price) return;
+  coinsBalance -= price;
+  turretData.owned = true;
+  saveTurret();
+});
+rocketUpgrade.addEventListener("click", () => purchaseTurretUpgrade("rockets"));
+fireRateUpgrade.addEventListener("click", () => purchaseTurretUpgrade("fireRate"));
+shopTrigger.addEventListener("click", () => setShopOpen(true));
+shopClose.addEventListener("click", () => setShopOpen(false));
+shopOverlay.addEventListener("click", (event) => {
+  if (event.target === shopOverlay) setShopOpen(false);
+});
 
 const skinPrices = { mint: 0, pink: 8, gold: 15, violet: 25 };
 
@@ -271,6 +360,12 @@ function resetGame() {
   particles.length = 0;
   powerups.length = 0;
   coins.length = 0;
+  rockets.length = 0;
+  bossShots.length = 0;
+  boss = null;
+  bossMilestone = 0;
+  turretFireTimer = 0;
+  bossHud.classList.remove("active");
   activePower = null;
   powerTime = 0;
   spawnPowerTimer = 7;
@@ -359,7 +454,160 @@ function distance(a, b) {
 }
 
 function getDifficultyLevel() {
-  return Math.min(10, Math.floor(score / 100) + 1);
+  return Math.floor(score / 100) + 1;
+}
+
+function maybeSpawnBoss() {
+  const reachedMilestone = Math.floor(getDifficultyLevel() / 5) * 5;
+  if (boss || reachedMilestone <= bossMilestone) return;
+
+  bossMilestone = reachedMilestone;
+  boss = {
+    x: width / 2,
+    y: 105,
+    radius: 38,
+    health: 50 + reachedMilestone * 8,
+    maxHealth: 50 + reachedMilestone * 8,
+    level: reachedMilestone,
+    phase: 0,
+    shootTimer: 1.1,
+  };
+  bossHud.classList.add("active");
+  bossName.textContent = `JEFE · NIVEL ${reachedMilestone}`;
+  updateBossHealth();
+}
+
+function updateBossHealth() {
+  if (!boss) return;
+  bossHealthBar.style.width = `${Math.max(0, boss.health / boss.maxHealth) * 100}%`;
+  bossHealthText.textContent = `${Math.max(0, Math.ceil(boss.health))} / ${boss.maxHealth}`;
+}
+
+function damageBoss(amount) {
+  if (!boss) return;
+  boss.health -= amount;
+  spawnParticles(boss.x, boss.y + boss.radius * 0.5, "#ff729d", 5);
+  if (boss.health <= 0) {
+    const defeatedBoss = boss;
+    boss = null;
+    bossHud.classList.remove("active");
+    spawnParticles(defeatedBoss.x, defeatedBoss.y, "#ffd166", 55);
+    score += 100;
+    rewardCredits += 100;
+    coinsBalance += 5;
+    scoreText.textContent = score;
+    localStorage.setItem("estrella-fugaz-credits", String(rewardCredits));
+    localStorage.setItem("estrella-fugaz-coins", String(coinsBalance));
+    refreshUpgradeUI();
+    refreshCoinsUI();
+    updateMissions();
+    maybeSpawnBoss();
+  } else {
+    updateBossHealth();
+  }
+}
+
+function fireTurret() {
+  if (!turretData.owned || turretFireTimer > 0) return;
+  let target = boss;
+  if (!target && meteors.length) {
+    target = meteors.reduce((closest, meteor) => {
+      return meteor.y > closest.y ? meteor : closest;
+    }, meteors[0]);
+  }
+  if (!target) return;
+
+  const rocketCount = 1 + turretData.rockets;
+  const spread = Math.min(rocketCount - 1, 4) * 8;
+  for (let i = 0; i < rocketCount; i++) {
+    rockets.push({
+      x: width / 2 + (i - (rocketCount - 1) / 2) * spread,
+      y: height - 38,
+      target,
+      speed: 390,
+      damage: 18,
+      rotation: -Math.PI / 2,
+    });
+  }
+  turretFireTimer = Math.max(0.24, 1.15 - turretData.fireRate * 0.12);
+}
+
+function updateBoss(delta) {
+  if (!boss) return;
+  boss.phase += delta;
+  boss.x = width / 2 + Math.sin(boss.phase * 0.65) * width * 0.3;
+  boss.y = 105 + Math.sin(boss.phase * 1.7) * 12;
+  boss.shootTimer -= delta;
+  if (boss.shootTimer <= 0) {
+    const angle = Math.atan2(player.y - boss.y, player.x - boss.x);
+    bossShots.push({
+      x: boss.x,
+      y: boss.y + boss.radius * 0.6,
+      vx: Math.cos(angle) * 175,
+      vy: Math.sin(angle) * 175,
+      radius: 7,
+    });
+    boss.shootTimer = Math.max(0.55, 1.35 - boss.level * 0.035);
+  }
+}
+
+function updateTurret(delta) {
+  turretFireTimer = Math.max(0, turretFireTimer - delta);
+  fireTurret();
+
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const rocket = rockets[i];
+    if (!rocket.target || (rocket.target !== boss && !meteors.includes(rocket.target))) {
+      rockets.splice(i, 1);
+      continue;
+    }
+    const angle = Math.atan2(rocket.target.y - rocket.y, rocket.target.x - rocket.x);
+    rocket.rotation = angle + Math.PI / 2;
+    rocket.x += Math.cos(angle) * rocket.speed * delta;
+    rocket.y += Math.sin(angle) * rocket.speed * delta;
+
+    if (distance(rocket, rocket.target) < rocket.target.radius + 7) {
+      if (rocket.target === boss) {
+        damageBoss(rocket.damage);
+      } else {
+        const meteorIndex = meteors.indexOf(rocket.target);
+        if (meteorIndex !== -1) {
+          const meteor = meteors[meteorIndex];
+          spawnParticles(meteor.x, meteor.y, "#ff9a6b", 16);
+          meteors.splice(meteorIndex, 1);
+          score += 5;
+          scoreText.textContent = score;
+          updateMissions();
+          maybeSpawnBoss();
+        }
+      }
+      rockets.splice(i, 1);
+    } else if (rocket.x < -20 || rocket.x > width + 20 || rocket.y < -20) {
+      rockets.splice(i, 1);
+    }
+  }
+}
+
+function updateBossShots(delta) {
+  for (let i = bossShots.length - 1; i >= 0; i--) {
+    const shot = bossShots[i];
+    shot.x += shot.vx * delta;
+    shot.y += shot.vy * delta;
+    if (distance(player, shot) < player.radius + shot.radius && invulnerable <= 0) {
+      lives--;
+      damageTaken++;
+      invulnerable = 1.5;
+      livesText.textContent = lives > 0 ? "❤ ".repeat(lives).trim() : "";
+      spawnParticles(player.x, player.y, "#ff729d", 24);
+      bossShots.splice(i, 1);
+      if (lives <= 0) {
+        endGame();
+        return;
+      }
+    } else if (shot.y > height + 20 || shot.x < -20 || shot.x > width + 20) {
+      bossShots.splice(i, 1);
+    }
+  }
 }
 
 function spawnPowerup() {
@@ -395,6 +643,8 @@ function spawnCoin() {
 }
 
 function update(delta) {
+  if (shopOpen) return;
+
   let dx = 0;
   let dy = 0;
   if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
@@ -409,6 +659,11 @@ function update(delta) {
 
   const difficulty = getDifficultyLevel();
   const difficultyBoost = 1 + (difficulty - 1) * 0.12;
+  maybeSpawnBoss();
+  updateBoss(delta);
+  updateBossShots(delta);
+  if (!running) return;
+  updateTurret(delta);
   const speedPowerBoost = activePower === "speed" ? 1.55 : 1;
   player.speed = 280 * (1 + upgrades.speed * 0.12) * speedPowerBoost;
 
@@ -471,6 +726,7 @@ function update(delta) {
       spawnParticles(star.x, star.y, "#ffe66d", 16);
       stars.splice(i, 1);
       updateMissions();
+      maybeSpawnBoss();
     } else if (star.y > height + 30) {
       stars.splice(i, 1);
     }
@@ -607,6 +863,93 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawTurret() {
+  if (!turretData.owned) return;
+  let target = boss;
+  if (!target && meteors.length) {
+    target = meteors.reduce((closest, meteor) => meteor.y > closest.y ? meteor : closest, meteors[0]);
+  }
+  const x = width / 2;
+  const y = height - 30;
+  const angle = target ? Math.atan2(target.y - y, target.x - x) : -Math.PI / 2;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#ff729d";
+  ctx.shadowColor = "#ff729d";
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, Math.PI, 0);
+  ctx.fill();
+  ctx.rotate(angle + Math.PI / 2);
+  ctx.fillStyle = "#ffe1ec";
+  ctx.fillRect(-4, -23, 8, 24);
+  ctx.restore();
+}
+
+function drawBoss() {
+  if (!boss) return;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.shadowColor = "#ff416f";
+  ctx.shadowBlur = 28;
+  ctx.fillStyle = "#9d315c";
+  ctx.beginPath();
+  ctx.moveTo(-boss.radius, 0);
+  ctx.lineTo(-boss.radius * 0.68, -boss.radius * 0.66);
+  ctx.lineTo(-boss.radius * 0.25, -boss.radius);
+  ctx.lineTo(boss.radius * 0.25, -boss.radius);
+  ctx.lineTo(boss.radius * 0.68, -boss.radius * 0.66);
+  ctx.lineTo(boss.radius, 0);
+  ctx.lineTo(boss.radius * 0.62, boss.radius * 0.74);
+  ctx.lineTo(0, boss.radius);
+  ctx.lineTo(-boss.radius * 0.62, boss.radius * 0.74);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#ffe1ec";
+  ctx.beginPath();
+  ctx.arc(-14, -3, 5, 0, Math.PI * 2);
+  ctx.arc(14, -3, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#301425";
+  ctx.beginPath();
+  ctx.arc(-14, -3, 2, 0, Math.PI * 2);
+  ctx.arc(14, -3, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRocket(rocket) {
+  ctx.save();
+  ctx.translate(rocket.x, rocket.y);
+  ctx.rotate(rocket.rotation);
+  ctx.shadowColor = "#8de4d8";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#c9fff5";
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(5, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffb56b";
+  ctx.fillRect(-2, 5, 4, 6);
+  ctx.restore();
+}
+
+function drawBossShot(shot) {
+  ctx.save();
+  ctx.shadowColor = "#ff729d";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#ffb0c6";
+  ctx.beginPath();
+  ctx.arc(shot.x, shot.y, shot.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawPowerup(powerup) {
   ctx.save();
   ctx.translate(powerup.x, powerup.y);
@@ -705,11 +1048,15 @@ function drawParticles() {
 
 function draw() {
   drawBackground();
+  drawBoss();
   for (const star of stars) drawStar(star);
   for (const meteor of meteors) drawMeteor(meteor);
   for (const powerup of powerups) drawPowerup(powerup);
   for (const coin of coins) drawCoin(coin);
+  for (const shot of bossShots) drawBossShot(shot);
+  for (const rocket of rockets) drawRocket(rocket);
   drawParticles();
+  drawTurret();
   drawPlayer();
 }
 
@@ -726,9 +1073,19 @@ function gameLoop(time) {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "w", "a", "s", "d"].includes(event.key)) {
+  const insideShop = shopOverlay.contains(event.target);
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "w", "a", "s", "d"].includes(event.key) || (event.code === "Space" && !insideShop)) {
     event.preventDefault();
   }
+  if (event.code === "Space" && !event.repeat && !insideShop) {
+    setShopOpen(!shopOpen);
+    return;
+  }
+  if (event.key === "Escape" && shopOpen) {
+    setShopOpen(false);
+    return;
+  }
+  if (shopOpen) return;
   keys.add(event.key.length === 1 ? event.key.toLowerCase() : event.key);
 });
 
