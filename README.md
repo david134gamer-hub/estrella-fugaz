@@ -4,7 +4,7 @@ Juego arcade web **Estrella Fugaz**.
 
 ## Cómo jugar
 
-Mueve la nave con las flechas o WASD, recoge estrellas y monedas, completa objetivos y evita los meteoritos. La dificultad aumenta gradualmente con la puntuación; cada 200 puntos subes un nivel y cada cinco niveles aparece un alien que te persigue. El alien se vuelve más rápido con cada aparición y el contacto cuesta una vida. Pulsa **Espacio** para abrir la tienda: las monedas recogidas durante la partida sirven para comprar una torreta y mejorar sus salvas de cohetes y su rapidez de disparo. Cuando hay un alien y meteoritos, la torreta alterna sus salvas entre el alien y el meteorito más cercano a la nave. Al derrotar al alien desaparece y recompensa con 100 créditos y 5 monedas. El progreso se guarda en el navegador de cada jugador.
+Mueve la nave con las flechas o WASD, recoge estrellas y monedas, completa objetivos y evita los meteoritos. La dificultad aumenta gradualmente con la puntuación; cada 200 puntos subes un nivel y cada cinco niveles aparece un alien que te persigue. El alien se vuelve más rápido con cada aparición y el contacto cuesta una vida. Pulsa **Espacio** para abrir la tienda: las monedas recogidas durante la partida sirven para comprar una torreta y mejorar sus salvas de cohetes y su rapidez de disparo. Cada cohete apunta a su propio objetivo: los meteoritos más cercanos a la nave y el alien. Al derrotar al alien desaparece y recompensa con 100 créditos y 5 monedas. El progreso se guarda en el navegador de cada jugador.
 
 ## Cómo modificar el juego
 

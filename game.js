@@ -79,7 +79,7 @@ let turretData = JSON.parse(localStorage.getItem("estrella-fugaz-turret") || '{"
 let boss = null;
 let bossMilestone = 0;
 let turretFireTimer = 0;
-let lastTurretTarget = "alien";
+let turretTargetOffset = 0;
 let bossRewardTimer = 0;
 turretData = {
   owned: Boolean(turretData.owned),
@@ -375,7 +375,7 @@ function resetGame() {
   boss = null;
   bossMilestone = 0;
   turretFireTimer = 0;
-  lastTurretTarget = "alien";
+  turretTargetOffset = 0;
   window.clearTimeout(bossRewardTimer);
   bossRewardToast.classList.remove("visible");
   bossHud.classList.remove("active");
@@ -536,32 +536,27 @@ function showBossReward() {
 
 function fireTurret() {
   if (!turretData.owned || turretFireTimer > 0) return;
-  const nearestMeteor = meteors.length
-    ? meteors.reduce((closest, meteor) => {
-      return distance(player, meteor) < distance(player, closest) ? meteor : closest;
-    }, meteors[0])
-    : null;
-  let target;
-  if (boss && nearestMeteor) {
-    target = lastTurretTarget === "meteor" ? boss : nearestMeteor;
-  } else {
-    target = nearestMeteor || boss;
-  }
-  if (!target) return;
-  lastTurretTarget = target === boss ? "alien" : "meteor";
-
   const rocketCount = 1 + turretData.rockets;
+  const nearestMeteors = [...meteors]
+    .sort((a, b) => distance(player, a) - distance(player, b));
+  const targets = boss && nearestMeteors.length
+    ? nearestMeteors.slice(0, Math.max(1, rocketCount - 1)).concat(boss)
+    : nearestMeteors.slice(0, rocketCount);
+  if (boss && targets.length === 0) targets.push(boss);
+  if (!targets.length) return;
+
   const spread = Math.min(rocketCount - 1, 4) * 8;
   for (let i = 0; i < rocketCount; i++) {
     rockets.push({
       x: width / 2 + (i - (rocketCount - 1) / 2) * spread,
       y: height - 38,
-      target,
+      target: targets[(i + turretTargetOffset) % targets.length],
       speed: 390,
       damage: 18,
       rotation: -Math.PI / 2,
     });
   }
+  turretTargetOffset = (turretTargetOffset + 1) % targets.length;
   turretFireTimer = Math.max(0.24, 1.15 - turretData.fireRate * 0.12);
 }
 
