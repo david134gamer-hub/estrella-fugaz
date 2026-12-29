@@ -475,11 +475,12 @@ function getDifficultyProgress() {
 }
 
 function getMeteorSpawnInterval(difficultyProgress, difficultyBoost) {
-  const currentInterval = Math.max(0.75, 1.45 - difficultyProgress * 0.032) / difficultyBoost;
-  const previousDifficultyBoost = 1 + Math.floor(score / 100) * 0.12;
-  const previousInterval = Math.max(0.48, 1.25 - score * 0.012) / previousDifficultyBoost;
-  const ramp = Math.max(0, Math.min(1, (difficultyProgress - 1.5) / 2.5));
-  return currentInterval + (previousInterval - currentInterval) * ramp;
+  if (difficultyProgress <= 1.5) {
+    return Math.max(0.75, 1.45 - difficultyProgress * 0.032) / difficultyBoost;
+  }
+
+  const interval = Math.max(0.32, 0.72 - (difficultyProgress - 1.5) * 0.1);
+  return interval / difficultyBoost;
 }
 
 function maybeSpawnBoss() {
