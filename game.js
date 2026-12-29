@@ -424,24 +424,24 @@ function endGame() {
 }
 
 function spawnStar() {
-  const difficultyBoost = 1 + (getDifficultyLevel() - 1) * 0.12;
+  const difficultyBoost = 1 + getDifficultyProgress() * 0.025;
   stars.push({
     x: 30 + Math.random() * (width - 60),
     y: -25,
     radius: 13,
-    speed: (80 + Math.random() * 80 + score * 0.35) * difficultyBoost,
+    speed: (80 + Math.random() * 80 + getDifficultyProgress() * 12) * difficultyBoost,
     rotation: Math.random() * Math.PI,
   });
 }
 
 function spawnMeteor() {
   const radius = 16 + Math.random() * 16;
-  const difficultyBoost = 1 + (getDifficultyLevel() - 1) * 0.12;
+  const difficultyBoost = 1 + getDifficultyProgress() * 0.025;
   meteors.push({
     x: radius + Math.random() * (width - radius * 2),
     y: -radius,
     radius,
-    speed: (110 + Math.random() * 120 + score * 0.5) * difficultyBoost,
+    speed: (110 + Math.random() * 120 + getDifficultyProgress() * 18) * difficultyBoost,
     rotation: Math.random() * Math.PI,
   });
 }
@@ -467,7 +467,11 @@ function distance(a, b) {
 }
 
 function getDifficultyLevel() {
-  return Math.floor(score / 100) + 1;
+  return Math.floor(getDifficultyProgress()) + 1;
+}
+
+function getDifficultyProgress() {
+  return score / 200;
 }
 
 function maybeSpawnBoss() {
@@ -568,7 +572,7 @@ function updateBoss(delta) {
   const angle = Math.atan2(player.y - boss.y, player.x - boss.x);
   boss.lookX = Math.cos(angle);
   boss.lookY = Math.sin(angle);
-  const chaseSpeed = 65 + boss.level * 7;
+  const chaseSpeed = 55 + boss.level * 5;
   boss.x += boss.lookX * chaseSpeed * delta;
   boss.y += boss.lookY * chaseSpeed * delta;
   boss.x = Math.max(boss.radius, Math.min(width - boss.radius, boss.x));
@@ -672,7 +676,8 @@ function update(delta) {
   }
 
   const difficulty = getDifficultyLevel();
-  const difficultyBoost = 1 + (difficulty - 1) * 0.12;
+  const difficultyProgress = getDifficultyProgress();
+  const difficultyBoost = 1 + difficultyProgress * 0.025;
   maybeSpawnBoss();
   updateBoss(delta);
   if (!running) return;
@@ -712,11 +717,11 @@ function update(delta) {
 
   if (spawnStarTimer <= 0) {
     spawnStar();
-    spawnStarTimer = Math.max(0.42, 1.1 - score * 0.008) / difficultyBoost;
+    spawnStarTimer = Math.max(0.7, 1.2 - difficultyProgress * 0.028) / difficultyBoost;
   }
   if (spawnMeteorTimer <= 0) {
     spawnMeteor();
-    spawnMeteorTimer = Math.max(0.48, 1.25 - score * 0.012) / difficultyBoost;
+    spawnMeteorTimer = Math.max(0.75, 1.45 - difficultyProgress * 0.032) / difficultyBoost;
   }
   if (spawnPowerTimer <= 0) {
     spawnPowerup();
