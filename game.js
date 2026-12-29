@@ -477,12 +477,9 @@ function maybeSpawnBoss() {
     maxHealth: 50 + reachedMilestone * 8,
     level: reachedMilestone,
     phase: 0,
-    mode: "patrol",
-    modeTimer: 2,
-    chargeX: player.x,
-    chargeY: player.y,
-    velocityX: 0,
-    velocityY: 0,
+    touchCooldown: 0,
+    lookX: 0,
+    lookY: 1,
   };
   bossHud.classList.add("active");
   bossName.textContent = `ALIEN · NIVEL ${reachedMilestone}`;
@@ -521,11 +518,13 @@ function damageBoss(amount) {
 
 function fireTurret() {
   if (!turretData.owned || turretFireTimer > 0) return;
-  let target = boss;
-  if (!target && meteors.length) {
+  let target = null;
+  if (meteors.length) {
     target = meteors.reduce((closest, meteor) => {
-      return meteor.y > closest.y ? meteor : closest;
+      return distance(player, meteor) < distance(player, closest) ? meteor : closest;
     }, meteors[0]);
+  } else {
+    target = boss;
   }
   if (!target) return;
 
@@ -547,53 +546,26 @@ function fireTurret() {
 function updateBoss(delta) {
   if (!boss) return;
   boss.phase += delta;
-  if (boss.mode === "patrol") {
-    boss.x = width / 2 + Math.sin(boss.phase * 0.65) * width * 0.3;
-    boss.y = 105 + Math.sin(boss.phase * 1.7) * 12;
-    boss.modeTimer -= delta;
-    if (boss.modeTimer <= 0) {
-      boss.mode = "windup";
-      boss.modeTimer = 0.65;
-      boss.chargeX = player.x;
-      boss.chargeY = player.y;
-      bossName.textContent = `ALIEN · ¡EMBESTIDA!`;
-    }
-  } else if (boss.mode === "windup") {
-    boss.modeTimer -= delta;
-    if (boss.modeTimer <= 0) {
-      const angle = Math.atan2(boss.chargeY - boss.y, boss.chargeX - boss.x);
-      const chargeSpeed = 320 + boss.level * 8;
-      boss.velocityX = Math.cos(angle) * chargeSpeed;
-      boss.velocityY = Math.sin(angle) * chargeSpeed;
-      boss.mode = "charge";
-      boss.modeTimer = 1.4;
-    }
-  } else if (boss.mode === "charge") {
-    boss.x += boss.velocityX * delta;
-    boss.y += boss.velocityY * delta;
-    boss.modeTimer -= delta;
-    if (distance(player, boss) < player.radius + boss.radius) {
-      lives--;
-      damageTaken++;
-      invulnerable = 1.5;
-      livesText.textContent = lives > 0 ? "❤ ".repeat(lives).trim() : "";
-      spawnParticles(player.x, player.y, "#ff729d", 28);
-      boss.mode = "return";
-      if (lives <= 0) endGame();
-    } else if (boss.modeTimer <= 0 || boss.y > height + boss.radius || boss.x < -boss.radius || boss.x > width + boss.radius) {
-      boss.mode = "return";
-    }
-  } else if (boss.mode === "return") {
-    const angle = Math.atan2(105 - boss.y, width / 2 - boss.x);
-    boss.x += Math.cos(angle) * 320 * delta;
-    boss.y += Math.sin(angle) * 320 * delta;
-    if (distance(boss, { x: width / 2, y: 105 }) < 24) {
-      boss.x = width / 2;
-      boss.y = 105;
-      boss.mode = "patrol";
-      boss.modeTimer = 1.8;
-      bossName.textContent = `ALIEN · NIVEL ${boss.level}`;
-    }
+  boss.touchCooldown = Math.max(0, boss.touchCooldown - delta);
+  const angle = Math.atan2(player.y - boss.y, player.x - boss.x);
+  boss.lookX = Math.cos(angle);
+  boss.lookY = Math.sin(angle);
+  const chaseSpeed = 65 + boss.level * 7;
+  boss.x += boss.lookX * chaseSpeed * delta;
+  boss.y += boss.lookY * chaseSpeed * delta;
+  boss.x = Math.max(boss.radius, Math.min(width - boss.radius, boss.x));
+  boss.y = Math.max(boss.radius, Math.min(height - boss.radius, boss.y));
+
+  if (distance(player, boss) < player.radius + boss.radius && boss.touchCooldown <= 0) {
+    lives--;
+    damageTaken++;
+    boss.touchCooldown = 1.5;
+    invulnerable = Math.max(invulnerable, 0.8);
+    livesText.textContent = lives > 0 ? "❤ ".repeat(lives).trim() : "";
+    spawnParticles(player.x, player.y, "#ff729d", 28);
+    boss.x = Math.max(boss.radius, Math.min(width - boss.radius, player.x - boss.lookX * (player.radius + boss.radius + 4)));
+    boss.y = Math.max(boss.radius, Math.min(height - boss.radius, player.y - boss.lookY * (player.radius + boss.radius + 4)));
+    if (lives <= 0) endGame();
   }
 }
 
@@ -888,9 +860,13 @@ function drawPlayer() {
 
 function drawTurret() {
   if (!turretData.owned) return;
-  let target = boss;
-  if (!target && meteors.length) {
-    target = meteors.reduce((closest, meteor) => meteor.y > closest.y ? meteor : closest, meteors[0]);
+  let target = null;
+  if (meteors.length) {
+    target = meteors.reduce((closest, meteor) => {
+      return distance(player, meteor) < distance(player, closest) ? meteor : closest;
+    }, meteors[0]);
+  } else {
+    target = boss;
   }
   const x = width / 2;
   const y = height - 30;
@@ -912,24 +888,8 @@ function drawTurret() {
 
 function drawBoss() {
   if (!boss) return;
-  if (boss.mode === "windup") {
-    const pulse = 25 + Math.sin(performance.now() / 70) * 4;
-    ctx.save();
-    ctx.strokeStyle = "rgba(255, 114, 157, 0.9)";
-    ctx.lineWidth = 3;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.arc(boss.chargeX, boss.chargeY, pulse, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
-
   ctx.save();
   ctx.translate(boss.x, boss.y);
-  if (boss.mode === "charge") {
-    ctx.rotate(Math.atan2(boss.velocityY, boss.velocityX) + Math.PI / 2);
-  }
   ctx.shadowColor = "#8de4d8";
   ctx.shadowBlur = 28;
   ctx.fillStyle = "#55c8a5";
@@ -971,8 +931,8 @@ function drawBoss() {
   ctx.fill();
   ctx.fillStyle = "#fff";
   ctx.beginPath();
-  ctx.arc(-boss.radius * 0.36, -boss.radius * 0.28, 2.5, 0, Math.PI * 2);
-  ctx.arc(boss.radius * 0.32, -boss.radius * 0.28, 2.5, 0, Math.PI * 2);
+  ctx.arc(-boss.radius * 0.36 + boss.lookX * 3, -boss.radius * 0.28 + boss.lookY * 3, 2.5, 0, Math.PI * 2);
+  ctx.arc(boss.radius * 0.32 + boss.lookX * 3, -boss.radius * 0.28 + boss.lookY * 3, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "#1b1937";
   ctx.lineWidth = 2;
