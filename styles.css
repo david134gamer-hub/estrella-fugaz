@@ -193,6 +193,13 @@ footer {
   font-weight: 800;
 }
 
+.shop-hint {
+  margin-bottom: 12px;
+  color: #b8bdd6;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .shop-close {
   min-width: 36px;
   width: 36px;
@@ -419,6 +426,11 @@ footer {
   border-color: rgba(141, 228, 216, 0.55);
   background: rgba(141, 228, 216, 0.08);
   transform: none;
+}
+
+.skin:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .skin b {

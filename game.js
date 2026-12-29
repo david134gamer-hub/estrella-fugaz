@@ -41,6 +41,7 @@ const rocketLevelText = document.getElementById("rocketLevel");
 const fireRateLevelText = document.getElementById("fireRateLevel");
 const rocketCostText = document.getElementById("rocketCost");
 const fireRateCostText = document.getElementById("fireRateCost");
+const shopHint = document.getElementById("shopHint");
 const bossHud = document.getElementById("bossHud");
 const bossName = document.getElementById("bossName");
 const bossHealthText = document.getElementById("bossHealthText");
@@ -89,7 +90,6 @@ const particles = [];
 const powerups = [];
 const coins = [];
 const rockets = [];
-const bossShots = [];
 
 const player = {
   x: width / 2,
@@ -234,6 +234,11 @@ function refreshTurretUI() {
   turretDescription.textContent = turretData.owned
     ? "Dispara automáticamente a los jefes y destruye meteoritos."
     : "Compra una torreta automática que ataca meteoritos y jefes.";
+  shopHint.textContent = turretData.owned
+    ? "Torreta instalada: mejora sus cohetes y rapidez aquí. Recoge monedas doradas durante la partida."
+    : coinsBalance < getTurretPrice("buy")
+      ? `Te faltan ${getTurretPrice("buy") - coinsBalance} monedas para la torreta. Recoge las monedas doradas que caen durante la partida.`
+      : "Ya puedes comprar la torreta. Después, mejora sus cohetes y rapidez con más monedas.";
   rocketLevelText.textContent = `Nv. ${turretData.rockets}`;
   fireRateLevelText.textContent = `Nv. ${turretData.fireRate}`;
   rocketCostText.textContent = turretData.rockets >= 4 ? "MAX" : `${rocketPrice} ●`;
@@ -277,9 +282,12 @@ function refreshSkinButtons() {
   document.querySelectorAll(".skin").forEach((button) => {
     const skin = button.dataset.skin;
     const unlocked = skin === "mint" || unlockedSkins.includes(skin);
+    const price = skinPrices[skin];
     button.classList.toggle("selected", skin === activeSkin);
+    button.disabled = !unlocked && coinsBalance < price;
+    button.title = unlocked ? "Equipar este aspecto" : `Cuesta ${price} monedas`;
     const label = button.querySelector("b");
-    if (label) label.textContent = unlocked ? (skin === activeSkin ? "Activo" : "Equipar") : String(skinPrices[skin]);
+    if (label) label.textContent = unlocked ? (skin === activeSkin ? "Activo" : "Equipar") : String(price);
   });
 }
 
@@ -361,7 +369,6 @@ function resetGame() {
   powerups.length = 0;
   coins.length = 0;
   rockets.length = 0;
-  bossShots.length = 0;
   boss = null;
   bossMilestone = 0;
   turretFireTimer = 0;
@@ -470,10 +477,15 @@ function maybeSpawnBoss() {
     maxHealth: 50 + reachedMilestone * 8,
     level: reachedMilestone,
     phase: 0,
-    shootTimer: 1.1,
+    mode: "patrol",
+    modeTimer: 2,
+    chargeX: player.x,
+    chargeY: player.y,
+    velocityX: 0,
+    velocityY: 0,
   };
   bossHud.classList.add("active");
-  bossName.textContent = `JEFE · NIVEL ${reachedMilestone}`;
+  bossName.textContent = `ALIEN · NIVEL ${reachedMilestone}`;
   updateBossHealth();
 }
 
@@ -535,19 +547,53 @@ function fireTurret() {
 function updateBoss(delta) {
   if (!boss) return;
   boss.phase += delta;
-  boss.x = width / 2 + Math.sin(boss.phase * 0.65) * width * 0.3;
-  boss.y = 105 + Math.sin(boss.phase * 1.7) * 12;
-  boss.shootTimer -= delta;
-  if (boss.shootTimer <= 0) {
-    const angle = Math.atan2(player.y - boss.y, player.x - boss.x);
-    bossShots.push({
-      x: boss.x,
-      y: boss.y + boss.radius * 0.6,
-      vx: Math.cos(angle) * 175,
-      vy: Math.sin(angle) * 175,
-      radius: 7,
-    });
-    boss.shootTimer = Math.max(0.55, 1.35 - boss.level * 0.035);
+  if (boss.mode === "patrol") {
+    boss.x = width / 2 + Math.sin(boss.phase * 0.65) * width * 0.3;
+    boss.y = 105 + Math.sin(boss.phase * 1.7) * 12;
+    boss.modeTimer -= delta;
+    if (boss.modeTimer <= 0) {
+      boss.mode = "windup";
+      boss.modeTimer = 0.65;
+      boss.chargeX = player.x;
+      boss.chargeY = player.y;
+      bossName.textContent = `ALIEN · ¡EMBESTIDA!`;
+    }
+  } else if (boss.mode === "windup") {
+    boss.modeTimer -= delta;
+    if (boss.modeTimer <= 0) {
+      const angle = Math.atan2(boss.chargeY - boss.y, boss.chargeX - boss.x);
+      const chargeSpeed = 320 + boss.level * 8;
+      boss.velocityX = Math.cos(angle) * chargeSpeed;
+      boss.velocityY = Math.sin(angle) * chargeSpeed;
+      boss.mode = "charge";
+      boss.modeTimer = 1.4;
+    }
+  } else if (boss.mode === "charge") {
+    boss.x += boss.velocityX * delta;
+    boss.y += boss.velocityY * delta;
+    boss.modeTimer -= delta;
+    if (distance(player, boss) < player.radius + boss.radius) {
+      lives--;
+      damageTaken++;
+      invulnerable = 1.5;
+      livesText.textContent = lives > 0 ? "❤ ".repeat(lives).trim() : "";
+      spawnParticles(player.x, player.y, "#ff729d", 28);
+      boss.mode = "return";
+      if (lives <= 0) endGame();
+    } else if (boss.modeTimer <= 0 || boss.y > height + boss.radius || boss.x < -boss.radius || boss.x > width + boss.radius) {
+      boss.mode = "return";
+    }
+  } else if (boss.mode === "return") {
+    const angle = Math.atan2(105 - boss.y, width / 2 - boss.x);
+    boss.x += Math.cos(angle) * 320 * delta;
+    boss.y += Math.sin(angle) * 320 * delta;
+    if (distance(boss, { x: width / 2, y: 105 }) < 24) {
+      boss.x = width / 2;
+      boss.y = 105;
+      boss.mode = "patrol";
+      boss.modeTimer = 1.8;
+      bossName.textContent = `ALIEN · NIVEL ${boss.level}`;
+    }
   }
 }
 
@@ -584,28 +630,6 @@ function updateTurret(delta) {
       rockets.splice(i, 1);
     } else if (rocket.x < -20 || rocket.x > width + 20 || rocket.y < -20) {
       rockets.splice(i, 1);
-    }
-  }
-}
-
-function updateBossShots(delta) {
-  for (let i = bossShots.length - 1; i >= 0; i--) {
-    const shot = bossShots[i];
-    shot.x += shot.vx * delta;
-    shot.y += shot.vy * delta;
-    if (distance(player, shot) < player.radius + shot.radius && invulnerable <= 0) {
-      lives--;
-      damageTaken++;
-      invulnerable = 1.5;
-      livesText.textContent = lives > 0 ? "❤ ".repeat(lives).trim() : "";
-      spawnParticles(player.x, player.y, "#ff729d", 24);
-      bossShots.splice(i, 1);
-      if (lives <= 0) {
-        endGame();
-        return;
-      }
-    } else if (shot.y > height + 20 || shot.x < -20 || shot.x > width + 20) {
-      bossShots.splice(i, 1);
     }
   }
 }
@@ -661,7 +685,6 @@ function update(delta) {
   const difficultyBoost = 1 + (difficulty - 1) * 0.12;
   maybeSpawnBoss();
   updateBoss(delta);
-  updateBossShots(delta);
   if (!running) return;
   updateTurret(delta);
   const speedPowerBoost = activePower === "speed" ? 1.55 : 1;
@@ -889,34 +912,73 @@ function drawTurret() {
 
 function drawBoss() {
   if (!boss) return;
+  if (boss.mode === "windup") {
+    const pulse = 25 + Math.sin(performance.now() / 70) * 4;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 114, 157, 0.9)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.arc(boss.chargeX, boss.chargeY, pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   ctx.save();
   ctx.translate(boss.x, boss.y);
-  ctx.shadowColor = "#ff416f";
+  if (boss.mode === "charge") {
+    ctx.rotate(Math.atan2(boss.velocityY, boss.velocityX) + Math.PI / 2);
+  }
+  ctx.shadowColor = "#8de4d8";
   ctx.shadowBlur = 28;
-  ctx.fillStyle = "#9d315c";
+  ctx.fillStyle = "#55c8a5";
   ctx.beginPath();
-  ctx.moveTo(-boss.radius, 0);
-  ctx.lineTo(-boss.radius * 0.68, -boss.radius * 0.66);
-  ctx.lineTo(-boss.radius * 0.25, -boss.radius);
-  ctx.lineTo(boss.radius * 0.25, -boss.radius);
-  ctx.lineTo(boss.radius * 0.68, -boss.radius * 0.66);
-  ctx.lineTo(boss.radius, 0);
-  ctx.lineTo(boss.radius * 0.62, boss.radius * 0.74);
-  ctx.lineTo(0, boss.radius);
-  ctx.lineTo(-boss.radius * 0.62, boss.radius * 0.74);
-  ctx.closePath();
+  ctx.ellipse(0, boss.radius * 0.38, boss.radius * 0.68, boss.radius * 0.72, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#ffe1ec";
+  ctx.strokeStyle = "#55c8a5";
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.arc(-14, -3, 5, 0, Math.PI * 2);
-  ctx.arc(14, -3, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#301425";
+  ctx.moveTo(-boss.radius * 0.52, boss.radius * 0.25);
+  ctx.lineTo(-boss.radius * 0.92, boss.radius * 0.68);
+  ctx.moveTo(boss.radius * 0.52, boss.radius * 0.25);
+  ctx.lineTo(boss.radius * 0.92, boss.radius * 0.68);
+  ctx.moveTo(-boss.radius * 0.28, boss.radius * 0.85);
+  ctx.lineTo(-boss.radius * 0.38, boss.radius * 1.12);
+  ctx.moveTo(boss.radius * 0.28, boss.radius * 0.85);
+  ctx.lineTo(boss.radius * 0.38, boss.radius * 1.12);
+  ctx.stroke();
   ctx.beginPath();
-  ctx.arc(-14, -3, 2, 0, Math.PI * 2);
-  ctx.arc(14, -3, 2, 0, Math.PI * 2);
+  ctx.ellipse(0, -boss.radius * 0.22, boss.radius * 0.92, boss.radius * 0.76, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = "#a7ffe4";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-boss.radius * 0.3, -boss.radius * 0.82);
+  ctx.lineTo(-boss.radius * 0.5, -boss.radius * 1.25);
+  ctx.moveTo(boss.radius * 0.3, -boss.radius * 0.82);
+  ctx.lineTo(boss.radius * 0.5, -boss.radius * 1.25);
+  ctx.stroke();
+  ctx.fillStyle = "#c3fff0";
+  ctx.beginPath();
+  ctx.arc(-boss.radius * 0.5, -boss.radius * 1.25, 4, 0, Math.PI * 2);
+  ctx.arc(boss.radius * 0.5, -boss.radius * 1.25, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1b1937";
+  ctx.beginPath();
+  ctx.ellipse(-boss.radius * 0.34, -boss.radius * 0.2, 8, 13, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(boss.radius * 0.34, -boss.radius * 0.2, 8, 13, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(-boss.radius * 0.36, -boss.radius * 0.28, 2.5, 0, Math.PI * 2);
+  ctx.arc(boss.radius * 0.32, -boss.radius * 0.28, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#1b1937";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, boss.radius * 0.08, 7, 0.2, Math.PI - 0.2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -936,17 +998,6 @@ function drawRocket(rocket) {
   ctx.fill();
   ctx.fillStyle = "#ffb56b";
   ctx.fillRect(-2, 5, 4, 6);
-  ctx.restore();
-}
-
-function drawBossShot(shot) {
-  ctx.save();
-  ctx.shadowColor = "#ff729d";
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = "#ffb0c6";
-  ctx.beginPath();
-  ctx.arc(shot.x, shot.y, shot.radius, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
@@ -1053,7 +1104,6 @@ function draw() {
   for (const meteor of meteors) drawMeteor(meteor);
   for (const powerup of powerups) drawPowerup(powerup);
   for (const coin of coins) drawCoin(coin);
-  for (const shot of bossShots) drawBossShot(shot);
   for (const rocket of rockets) drawRocket(rocket);
   drawParticles();
   drawTurret();
