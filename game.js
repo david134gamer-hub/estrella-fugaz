@@ -46,6 +46,7 @@ const bossHud = document.getElementById("bossHud");
 const bossName = document.getElementById("bossName");
 const bossHealthText = document.getElementById("bossHealthText");
 const bossHealthBar = document.getElementById("bossHealthBar");
+const bossRewardToast = document.getElementById("bossRewardToast");
 
 const width = canvas.width;
 const height = canvas.height;
@@ -78,6 +79,8 @@ let turretData = JSON.parse(localStorage.getItem("estrella-fugaz-turret") || '{"
 let boss = null;
 let bossMilestone = 0;
 let turretFireTimer = 0;
+let lastTurretTarget = "alien";
+let bossRewardTimer = 0;
 turretData = {
   owned: Boolean(turretData.owned),
   rockets: Math.max(0, Number(turretData.rockets) || 0),
@@ -372,6 +375,9 @@ function resetGame() {
   boss = null;
   bossMilestone = 0;
   turretFireTimer = 0;
+  lastTurretTarget = "alien";
+  window.clearTimeout(bossRewardTimer);
+  bossRewardToast.classList.remove("visible");
   bossHud.classList.remove("active");
   activePower = null;
   powerTime = 0;
@@ -509,6 +515,7 @@ function damageBoss(amount) {
     localStorage.setItem("estrella-fugaz-coins", String(coinsBalance));
     refreshUpgradeUI();
     refreshCoinsUI();
+    showBossReward();
     updateMissions();
     maybeSpawnBoss();
   } else {
@@ -516,17 +523,28 @@ function damageBoss(amount) {
   }
 }
 
+function showBossReward() {
+  bossRewardToast.textContent = "ALIEN DERROTADO · +100 CRÉDITOS · +5 MONEDAS";
+  bossRewardToast.classList.add("visible");
+  window.clearTimeout(bossRewardTimer);
+  bossRewardTimer = window.setTimeout(() => bossRewardToast.classList.remove("visible"), 3200);
+}
+
 function fireTurret() {
   if (!turretData.owned || turretFireTimer > 0) return;
-  let target = null;
-  if (meteors.length) {
-    target = meteors.reduce((closest, meteor) => {
+  const nearestMeteor = meteors.length
+    ? meteors.reduce((closest, meteor) => {
       return distance(player, meteor) < distance(player, closest) ? meteor : closest;
-    }, meteors[0]);
+    }, meteors[0])
+    : null;
+  let target;
+  if (boss && nearestMeteor) {
+    target = lastTurretTarget === "meteor" ? boss : nearestMeteor;
   } else {
-    target = boss;
+    target = nearestMeteor || boss;
   }
   if (!target) return;
+  lastTurretTarget = target === boss ? "alien" : "meteor";
 
   const rocketCount = 1 + turretData.rockets;
   const spread = Math.min(rocketCount - 1, 4) * 8;
@@ -860,14 +878,12 @@ function drawPlayer() {
 
 function drawTurret() {
   if (!turretData.owned) return;
-  let target = null;
-  if (meteors.length) {
-    target = meteors.reduce((closest, meteor) => {
+  const nearestMeteor = meteors.length
+    ? meteors.reduce((closest, meteor) => {
       return distance(player, meteor) < distance(player, closest) ? meteor : closest;
-    }, meteors[0]);
-  } else {
-    target = boss;
-  }
+    }, meteors[0])
+    : null;
+  const target = nearestMeteor || boss;
   const x = width / 2;
   const y = height - 30;
   const angle = target ? Math.atan2(target.y - y, target.x - x) : -Math.PI / 2;
