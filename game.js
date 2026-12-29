@@ -474,6 +474,14 @@ function getDifficultyProgress() {
   return score / 200;
 }
 
+function getMeteorSpawnInterval(difficultyProgress, difficultyBoost) {
+  const currentInterval = Math.max(0.75, 1.45 - difficultyProgress * 0.032) / difficultyBoost;
+  const previousDifficultyBoost = 1 + Math.floor(score / 100) * 0.12;
+  const previousInterval = Math.max(0.48, 1.25 - score * 0.012) / previousDifficultyBoost;
+  const ramp = Math.max(0, Math.min(1, (difficultyProgress - 1.5) / 2.5));
+  return currentInterval + (previousInterval - currentInterval) * ramp;
+}
+
 function maybeSpawnBoss() {
   const reachedMilestone = Math.floor(getDifficultyLevel() / 5) * 5;
   if (boss || reachedMilestone <= bossMilestone) return;
@@ -716,7 +724,7 @@ function update(delta) {
   }
   if (spawnMeteorTimer <= 0) {
     spawnMeteor();
-    spawnMeteorTimer = Math.max(0.75, 1.45 - difficultyProgress * 0.032) / difficultyBoost;
+    spawnMeteorTimer = getMeteorSpawnInterval(difficultyProgress, difficultyBoost);
   }
   if (spawnPowerTimer <= 0) {
     spawnPowerup();
